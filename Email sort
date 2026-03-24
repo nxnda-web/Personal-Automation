@@ -1,0 +1,72 @@
+from imapclient import IMAPClient
+import pyzmail
+import pandas as pd
+import imapclient
+import pyzmail
+print("Working")
+
+IMAP_SERVER = "imap.gmail.com"
+EMAIL = "nandagopalamoorthy@gmail.com"
+APP_PASSWORD = "sbfn joji hkld agrm"
+
+FOLDERS = {
+    "internship": "Internships",
+    "job": "Career",
+    "assignment": "College",
+    "exam": "College",
+    "offer": "Important",
+    "amazon": "Shopping",
+    "flipkart": "Shopping",
+    "linkedin": "Career"
+}
+
+def classify_email(subject, sender):
+    subject = subject.lower()
+    sender = sender.lower()
+
+    for keyword in FOLDERS:
+        if keyword in subject or keyword in sender:
+            return FOLDERS[keyword]
+
+    return "Others"
+
+def create_folder_if_not_exists(server, folder_name):
+    folders = [f[2] for f in server.list_folders()]
+    if folder_name not in folders:
+        server.create_folder(folder_name)
+
+def main():
+    with IMAPClient(IMAP_SERVER) as server:
+        print("Connecting to Gmail...")
+        server.login(EMAIL, APP_PASSWORD)
+
+        server.select_folder("INBOX")
+
+        # Get unread emails
+        messages = server.search(['UNSEEN'])
+
+        print(f"Found {len(messages)} unread emails")
+
+        for uid in messages:
+            raw_message = server.fetch([uid], ['BODY[]'])
+            message = pyzmail.PyzMessage.factory(raw_message[uid][b'BODY[]'])
+
+            subject = message.get_subject() or ""
+            from_data = message.get_addresses('from')
+            sender = from_data[0][1] if from_data else ""
+
+            print("\n------------------------")
+            print("Subject:", subject)
+            print("From:", sender)
+
+            folder = classify_email(subject, sender)
+            print("Moving to:", folder)
+
+            create_folder_if_not_exists(server, folder)
+
+            server.move(uid, folder)
+
+        print("\n Email sorting completed!")
+
+if __name__ == "__main__":
+    main();
